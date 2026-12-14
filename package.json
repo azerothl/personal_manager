@@ -17,6 +17,7 @@
     "date-fns": "^2.28.0",
     "easymde": "^2.16.1",
     "emoji-picker-react": "^3.5.1",
+    "ical.js": "2.2.1",
     "markdown-to-jsx": "^7.1.7",
     "next": "^12.1.6",
     "react": "^18.1.0",
