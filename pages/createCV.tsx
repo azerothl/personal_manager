@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from 'next/image';
 import FormDetails from "../components/details/form";
 import FormDiplomes from "../components/diplomes/form";
@@ -16,7 +16,7 @@ export default function CreateCV() {
     const [personal, setPersonal] = useState({picture:'/images/noprofile.png', firstName:'John', lastName:'Doe', position:'peon'});
     const [details, setDetails] = useState([]);
     const [experiences, setExperiences] = useState([]);
-    const [socials, setSocials] = useState([]);
+    const nextId = useRef(1);
     const [languages, setLanguages] = useState([]);
     const [diplomes, setDiplomes] = useState([]);
     const [competences, setCompetences] = useState([]);
@@ -26,11 +26,14 @@ export default function CreateCV() {
     const [showDiplomes, setShowDiplomes] = useState(false);
     const [showExperiences, setShowExperiences] = useState(false);
     const [showPersonal, setShowPersonal] = useState(false);
-    const [cvDatas, setCvDatas] = useState({});
+    const [template, setTemplate] = useState("classic");
     const [showCV, setShowCV] = useState(false);
 
+    const editingSection = showDetails || showPersonal || showCompetences || showLanguages || showDiplomes || showExperiences;
+
     const handleDetails = ({icon, title, value, description}) => {
-        setDetails((prevDetails) => [...prevDetails, {id:prevDetails.length+1,icon,title,value,description}]);
+        const id = nextId.current++;
+        setDetails((prevDetails) => [...prevDetails, {id,icon,title,value,description}]);
         setShowDetails(false);
     }
 
@@ -42,7 +45,8 @@ export default function CreateCV() {
     }
 
     const handleLanguages = ({language, level}) => {
-        setLanguages((prevLanguage) => [...prevLanguage, {id:prevLanguage.length+1, language, level}])
+        const id = nextId.current++;
+        setLanguages((prevLanguage) => [...prevLanguage, {id, language, level}])
         setShowLanguages(false)
     }
 
@@ -54,7 +58,8 @@ export default function CreateCV() {
     }
 
     const handleCompetences = ({competence, level}) => {
-        setCompetences((prevCompetences) => [...prevCompetences, {id:prevCompetences.length+1, competence, level}])
+        const id = nextId.current++;
+        setCompetences((prevCompetences) => [...prevCompetences, {id, competence, level}])
         setShowCompetences(false)
     }
 
@@ -66,7 +71,8 @@ export default function CreateCV() {
     }
 
     const handleDiplomes = ({diplome, etablissement, date, location}) => {
-        setDiplomes((prevDiplomes) => [...prevDiplomes, {id:prevDiplomes.length+1,diplome, etablissement, date, location}]);
+        const id = nextId.current++;
+        setDiplomes((prevDiplomes) => [...prevDiplomes, {id,diplome, etablissement, date, location}]);
         setShowDiplomes(false)
     }
 
@@ -78,8 +84,9 @@ export default function CreateCV() {
     }
 
     const handleExperiences = ({position, company, date, location, description}) => {
-        setExperiences((prevExperiences) => [...prevExperiences, {id:prevExperiences.length+1,position, company, date, location, description}]);
-        setShowDiplomes(false)
+        const id = nextId.current++;
+        setExperiences((prevExperiences) => [...prevExperiences, {id,position, company, date, location, description}]);
+        setShowExperiences(false);
     }
 
     const removeExperience = (experience) => {
@@ -95,11 +102,9 @@ export default function CreateCV() {
     }
 
     const handleGenerateCV = () => {
-        setCvDatas({personal, details, diplomes, competences, experiences, languages})
         setShowCV(true);
     }
     const handleEditCV = () => {
-        
         setShowCV(false);
     }
 
@@ -159,7 +164,7 @@ export default function CreateCV() {
             {details && 
                 <ul>
                 {details.map(e =>
-                <li>
+                <li key={e.id}>
                     <div>
                         <div><span>{e.icon}</span> <span>{e.title}</span> <span>{e.value}</span></div>
                         <div>{e.description}</div>
@@ -186,7 +191,7 @@ export default function CreateCV() {
             {languages && 
                 <ul>
                 {languages.map(e =>
-                <li>
+                <li key={e.id}>
                     <div style={{width:'100%'}}>
                         <Scale
                             label={e.language}
@@ -216,7 +221,7 @@ export default function CreateCV() {
             {competences && 
                 <ul>
                 {competences.map(e =>
-                <li>
+                <li key={e.id}>
                     <div style={{width:'100%'}}>
                         <Scale
                             label={e.competence}
@@ -245,7 +250,7 @@ export default function CreateCV() {
                 {diplomes &&
                     <ul>
                         {diplomes.map(e =>
-                        <li>
+                        <li key={e.id}>
                             <div>
                                 <div><span>{e.diplome}</span></div> 
                                 <div><span>{e.etablissement}</span> <span>{e.date}</span></div>
@@ -273,7 +278,7 @@ export default function CreateCV() {
             {experiences && 
             <ul>
                 {experiences.map(e =>
-                <li>
+                <li key={e.id}>
                     <div>
                     <h2>{e.position}</h2>
                     <span>{e.company}</span> - <span>{e.location}</span> - <span>{e.date}</span>
@@ -290,23 +295,37 @@ export default function CreateCV() {
             }
         </div>
         </div>
-        <button className={styles.generateBtn} onClick={handleGenerateCV}>Générer le CV</button>
+        <div className={styles.generateBtn}>
+            <button type="button" disabled={editingSection} onClick={handleGenerateCV}>Générer le CV</button>
+            {editingSection && <p role="status">Ajoute ou ferme la rubrique avant de générer le CV.</p>}
+        </div>
         </>
         }
-        {showCV && 
-            <>
-            <CV
-                className={'cv'}
-                datas={cvDatas}
-            />
-            <div
-                className={styles.useActions}
-            >
-            <button className="no-print" onClick={handleEditCV}>Editer le CV</button>
-            <button className="no-print" onClick={e => window.print()}>🖨</button>
-            </div>
-            </>
-        }
+        {showCV && (
+            <section className={styles.preview} aria-label="Aperçu du CV">
+                <div className={`${styles.useActions} no-print`}>
+                    <label>
+                        Modèle
+                        <select value={template} onChange={(event) => setTemplate(event.target.value)}>
+                            <option value="classic">Classique · deux colonnes</option>
+                            <option value="linear">Linéaire · une colonne</option>
+                        </select>
+                    </label>
+                    <button type="button" onClick={handleEditCV}>Modifier le CV</button>
+                    <button type="button" onClick={() => window.print()}>Imprimer</button>
+                </div>
+                <CV
+                    className={`cv ${template === "linear" ? styles.linear : styles.classic}`}
+                    datas={{
+                        personal: { ...personal, name: [personal.firstName, personal.lastName].join(" ").trim() },
+                        details: details.map(item => ({ ...item, label: item.title, infos: item.value })),
+                        languages: languages.map(item => ({ ...item, label: item.language })),
+                        competences: competences.map(item => ({ ...item, label: item.competence })),
+                        experiences, diplomes
+                    }}
+                />
+            </section>
+        )}
         </>
     )
 }
