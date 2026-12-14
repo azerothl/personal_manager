@@ -16,28 +16,28 @@ export default function FormLanguages ({className, onSubmit, onClose}) {
             <div
                 className={styles.flex}
             >
-            <label> Langue <span className="mendatory">*</span></label>
-            <input onChange={e => setLanguage(e.target.value)}/>
+            <label htmlFor="languages-name">Langue <span className="mendatory">*</span></label>
+            <input id="languages-name" onChange={e => setLanguage(e.target.value)}/>
             </div>
             <div
             className={styles.flex}
             >
             <span>
-            <label> niveau </label>
+            <label htmlFor="languages-level">Niveau</label>
             </span>
             
             <span>
             <input 
-                id='level'
+                id="languages-level"
                 type='range'  
-                onChange={e => setLevel(e.target.value)}
+                onChange={e => setLevel(e.currentTarget.valueAsNumber)}
                 min={0}
                 max={10}
                 step={1}   
                 value={level} 
             />
             
-            <label for='level'>{level}</label>       
+            <output htmlFor="languages-level">{level}</output>
             </span>
             
             </div>
