@@ -16,28 +16,28 @@ export default function FormCompetences ({className, onSubmit, onClose}) {
             <div
                 className={styles.flex}
             >
-            <label> label <span className="mendatory">*</span></label>
-            <input onChange={e => setCompetence(e.target.value)}/>
+            <label htmlFor="competences-name">Compétence <span className="mendatory">*</span></label>
+            <input id="competences-name" onChange={e => setCompetence(e.target.value)}/>
             </div>
             <div
             className={styles.flex}
             >
             <span>
-            <label> niveau </label>
+            <label htmlFor="competences-level">Niveau</label>
             </span>
             
             <span>
             <input 
-                id='level'
+                id="competences-level"
                 type='range'  
-                onChange={e => setLevel(e.target.value)}
+                onChange={e => setLevel(e.currentTarget.valueAsNumber)}
                 min={0}
                 max={10}
                 step={1}   
                 value={level} 
             />
             
-            <label for='level'>{level}</label>       
+            <output htmlFor="competences-level">{level}</output>
             </span>
             
             </div>
