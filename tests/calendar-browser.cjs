@@ -67,10 +67,16 @@ const { chromium } = require("playwright");
         }, ics("Version 2"));
         await page.getByText(/Version 2/).waitFor();
         assert.equal(await page.getByText(/Version 1/).count(), 0);
+        await page.evaluate(value => {
+            window.snapshot = value;
+            document.dispatchEvent(new Event("visibilitychange"));
+        }, ics("Version 2").replace("END:VEVENT", "STATUS:Cancelled\r\nEND:VEVENT"));
+        await page.getByText("Événements ce mois-ci : 0").waitFor();
+        assert.equal(await page.locator("li").count(), 0);
         await clear.click();
         await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
         await page.locator("li").waitFor({ state: "detached" });
-        assert.equal(await page.evaluate(() => window.readCount), 2);
+        assert.equal(await page.evaluate(() => window.readCount), 3);
         assert.equal(await page.locator("li").count(), 0);
         assert.deepEqual(errors, []);
         console.log("Calendar navigation, UTC, import, simulated file refresh, clear and mobile layout passed.");

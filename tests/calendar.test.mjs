@@ -43,6 +43,18 @@ test("recurrence exclusions, cancellations and replacements stay scoped to the s
         [[3, "A"], [3, "B"], [5, "B"], [6, "B"], [7, "Report"]]);
 });
 
+test("cancellation status is case-insensitive without changing titles or series IDs", () => {
+    const daily = ["DTSTART:20240210T100000", "RRULE:FREQ=DAILY;COUNT=2"];
+    const rows = february(
+        event("single", ["DTSTART:20240205T110000", "STATUS:cancelled"]),
+        event("team", [...daily, "STATUS:Cancelled"]),
+        event("team", ["RECURRENCE-ID:20240211T100000", "DTSTART:20240212T140000"]),
+        event("Team", [...daily, "STATUS:confirmed", "SUMMARY:Équipe b"]),
+        event("Team", ["RECURRENCE-ID:20240211T100000", "STATUS:cAnCeLlEd"])
+    );
+    assert.deepEqual(rows.map(row => [row.start, row.title]), [[+new Date(2024, 1, 10, 10), "Équipe b"]]);
+});
+
 test("a replacement moved from a future month appears exactly once", () => {
     const rows = february(
         event("future", ["DTSTART:20240302T100000", "RRULE:FREQ=MONTHLY;COUNT=2"]),

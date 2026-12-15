@@ -54,7 +54,8 @@ export function readMonth(source, year, month) {
         }
     }
 
-    const cancelled = event => event?.component.getFirstPropertyValue("status") === "CANCELLED";
+    // RFC 5545 §3.1: status values are case-insensitive, unlike UIDs and titles.
+    const cancelled = event => event?.component.getFirstPropertyValue("status")?.toUpperCase() === "CANCELLED";
     for (const records of series.values()) {
         if (cancelled(records.get("master"))) continue;
         for (const [key, event] of records) {
