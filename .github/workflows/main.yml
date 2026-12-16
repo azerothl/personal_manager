@@ -23,10 +23,10 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - name: Check CV periods and documentation profile
-        run: node --test tests/*.test.mjs
       - name: Install locked dependencies
         run: corepack yarn@1.22.22 install --frozen-lockfile --ignore-scripts --non-interactive
+      - name: Check CV periods, documentation profile and calendar
+        run: node --test tests/*.test.mjs
       - name: Type check
         run: node_modules/.bin/tsc --noEmit --incremental false
       - name: Production build (no publication)
