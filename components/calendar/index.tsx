@@ -19,31 +19,32 @@ function useMonth(source: File | LocalHandle | null, year: number, month: number
         if (!source) return;
         const following = "getFile" in source;
         let active = true;
-        let reading = false;
-        let worker: Worker | undefined;
-        let timeout: number;
-        const stop = () => {
-            window.clearTimeout(timeout);
-            worker?.terminate();
-            worker = undefined;
-            reading = false;
-        };
-        function fail() {
-            stop();
-            if (active) setResult({
-                source, year, month, events: [],
-                status: "Lecture impossible. Vérifiez le fichier, les fuseaux, les répétitions ou l’autorisation de lecture."
-            });
-        }
+        let cancelRead: (() => void) | undefined;
         async function refresh() {
-            if (!active || reading || (following && document.hidden)) return;
-            reading = true;
+            if (!active || cancelRead || (following && document.hidden)) return;
+            let worker: Worker | undefined;
+            // getFile cannot be aborted. Only this read may finish or release its slot.
+            function stop() {
+                window.clearTimeout(timeout);
+                worker?.terminate();
+                cancelRead = undefined;
+            }
+            function fail() {
+                if (cancelRead !== stop) return;
+                stop();
+                setResult({
+                    source, year, month, events: [],
+                    status: "Lecture impossible. Vérifiez le fichier, les fuseaux, les répétitions ou l’autorisation de lecture."
+                });
+            }
+            cancelRead = stop;
+            const timeout = window.setTimeout(fail, 5000);
             try {
                 const file = following ? await source.getFile() : source;
-                if (!active) return;
+                if (cancelRead !== stop) return;
                 worker = new Worker(new URL("./calendar.worker.js", import.meta.url));
                 worker.onmessage = ({ data }) => {
-                    if (!active) return;
+                    if (cancelRead !== stop) return;
                     if (data.error) return fail();
                     stop();
                     setResult({
@@ -52,10 +53,9 @@ function useMonth(source: File | LocalHandle | null, year: number, month: number
                     });
                 };
                 worker.onerror = fail;
-                timeout = window.setTimeout(fail, 5000);
                 worker.postMessage({ file, year, month });
             } catch {
-                if (active) fail();
+                fail();
             }
         }
         refresh();
@@ -63,7 +63,7 @@ function useMonth(source: File | LocalHandle | null, year: number, month: number
         if (following) document.addEventListener("visibilitychange", refresh);
         return () => {
             active = false;
-            stop();
+            cancelRead?.();
             window.clearInterval(timer);
             document.removeEventListener("visibilitychange", refresh);
         };

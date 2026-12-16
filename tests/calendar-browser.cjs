@@ -17,12 +17,18 @@ const { chromium } = require("playwright");
             }
             return route.continue();
         });
+        await page.clock.install();
         await page.addInitScript(() => {
             window.readCount = 0;
             window.showOpenFilePicker = async () => [{
                 async getFile() {
                     window.readCount++;
-                    return new File([window.snapshot], "local.ics", { type: "text/calendar" });
+                    const file = new File([window.snapshot], "local.ics", { type: "text/calendar" });
+                    if (window.holdRead) {
+                        window.holdRead = false;
+                        await new Promise(resolve => { window.releaseRead = resolve; });
+                    }
+                    return file;
                 }
             }];
         });
@@ -59,7 +65,8 @@ const { chromium } = require("playwright");
         await month.fill("2024-02");
         await day("2024-02-29").click();
         await page.evaluate(value => window.snapshot = value, ics("Version 1"));
-        await page.getByRole("button", { name: "Suivre un fichier .ics" }).click();
+        const follow = page.getByRole("button", { name: "Suivre un fichier .ics" });
+        await follow.click();
         await page.getByText(/Version 1/).waitFor();
         await page.evaluate(value => {
             window.snapshot = value;
@@ -78,8 +85,43 @@ const { chromium } = require("playwright");
         await page.locator("li").waitFor({ state: "detached" });
         assert.equal(await page.evaluate(() => window.readCount), 3);
         assert.equal(await page.locator("li").count(), 0);
+        // A stalled handle must not block later reads or start a stale worker.
+        await page.evaluate(value => {
+            window.workersStarted = 0;
+            window.Worker = class extends window.Worker {
+                constructor(...args) { super(...args); window.workersStarted++; }
+            };
+            window.snapshot = value;
+            window.holdRead = true;
+        }, ics("Version expirée"));
+        await follow.click();
+        await page.waitForFunction(() => !!window.releaseRead);
+        await page.clock.fastForward(5001);
+        await page.getByText(/Lecture impossible/).waitFor();
+        await page.evaluate(value => {
+            window.snapshot = value;
+            document.dispatchEvent(new Event("visibilitychange"));
+        }, ics("Version à jour"));
+        await page.getByText(/Version à jour/).waitFor();
+        await page.evaluate(() => window.releaseRead());
+        assert.equal(await page.evaluate(() => window.workersStarted), 1);
+        assert.equal(await page.getByText(/Version à jour/).count(), 1);
+
+        // A client-side navigation unmounts the calendar without destroying the page.
+        await page.evaluate(() => {
+            window.releaseRead = null;
+            window.holdRead = true;
+            document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await page.waitForFunction(() => !!window.releaseRead);
+        await page.evaluate(() => window.next.router.push("/"));
+        await page.getByRole("heading", { name: "Mon calendrier" }).waitFor({ state: "detached" });
+        await page.evaluate(() => window.releaseRead());
+        await page.clock.fastForward(60001);
+        assert.equal(await page.evaluate(() => window.workersStarted), 1);
+        assert.equal(await page.evaluate(() => window.readCount), 6);
         assert.deepEqual(errors, []);
-        console.log("Calendar navigation, UTC, import, simulated file refresh, clear and mobile layout passed.");
+        console.log("Calendar navigation, UTC, import, simulated file refresh, timeout recovery, unmount, clear and mobile layout passed.");
     } finally {
         await browser.close();
     }
